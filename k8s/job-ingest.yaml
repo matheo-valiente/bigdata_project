@@ -1,0 +1,42 @@
+# Job for step 1 (ingestion), same idea as the S3 lab.
+# The script comes from the configmap ingest-script, the S3 config from s3-config
+# and the credentials from the secret s3-credentials (see README).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ingest-bronze
+  labels:
+    app: bigdata-project
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: bigdata-project
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: ingest
+          image: amazon/aws-cli:latest
+          command: ["sh", "/scripts/01_ingest.sh"]
+          envFrom:
+            - configMapRef:
+                name: s3-config
+            - secretRef:
+                name: s3-credentials
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: ingest-script
