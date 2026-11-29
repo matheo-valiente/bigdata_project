@@ -1,0 +1,7 @@
+# Local data and secrets: never commit
+*.json
+*.csv
+!src/**/*.csv
+*.env
+.venv/
+__pycache__/
