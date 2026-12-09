@@ -1,0 +1,49 @@
+# Job for step 3 (silver -> gold with DuckDB).
+# Same pattern as job-ingest.yaml: the code comes from the configmap gold-script
+# (03_gold.py + 03_gold.sql), the S3 config from s3-config and the keys from the
+# secret s3-credentials. All three are created by src/00_k8s_setup.sh.
+# A plain python image is enough: DuckDB is a pip package, no server needed.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gold-duckdb
+  labels:
+    app: bigdata-project
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: bigdata-project
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: gold
+          image: python:3.12-slim
+          command: ["sh", "-c"]
+          # pinned version = the one used to build and test the gold layer
+          args:
+            - >-
+              pip install --quiet --no-cache-dir duckdb==2.0.1 &&
+              python /scripts/03_gold.py --sql /scripts/03_gold.sql
+          envFrom:
+            - configMapRef:
+                name: s3-config
+            - secretRef:
+                name: s3-credentials
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: gold-script
