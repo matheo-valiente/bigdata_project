@@ -1,6 +1,6 @@
 # Big Data project - Home advantage and Covid closed doors
 
-**Authors:** VALIENTE Mathéo, TEAMMATE Firstname
+**Authors:** VALIENTE Mathéo, POLETTE Augustin
 
 **Prerequisites:** an Onyxia `vscode-pyspark` service (image `inseefrlab/onyxia-vscode-pyspark:py3.13.15-spark4.1.1`,
 limits `cpu: 2000m`, `memory: 2500Mi`; it provides `spark-submit`, `kubectl`, `aws`, `python3`) in namespace
