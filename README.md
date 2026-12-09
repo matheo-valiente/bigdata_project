@@ -34,10 +34,11 @@ kubectl apply -f k8s/job-gold.yaml && kubectl wait --for=condition=complete job/
 kubectl logs job/gold-duckdb             # 3. DuckDB: gold tables + the answer table
 sh src/04_verify.sh                      # 4. independent check in plain Python: "7/7 checks passed"
 sh src/05_benchmark.sh                   # 5. optional: measures used in the report
+python3 src/06_charts.py                 # 6. figures of the report in report/ (pip install matplotlib if missing)
 ```
 
 **Restart:** every step overwrites the same S3 keys, so it can be rerun alone. Jobs: `kubectl delete job ingest-bronze`
 (or `gold-duckdb`) then apply again. `ExpiredToken`: paste the Onyxia S3 script again, open a new terminal and rerun
 `src/00_k8s_setup.sh`. `failed quota`: stop the other services of the namespace. Local test without S3:
 `spark-submit src/02_silver_spark.py --input <dir> --output out/silver`, then
-`python src/03_gold.py --silver out/silver --gold out/gold` and `python src/04_verify.py --bronze <dir> --gold out/gold`.
+`python src/04_verify.py --bronze <dir> --gold out/gold` and `python src/06_charts.py --gold out/gold`.
