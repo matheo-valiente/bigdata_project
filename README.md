@@ -41,4 +41,4 @@ python3 src/06_charts.py                 # 6. figures of the report in report/ (
 (or `gold-duckdb`) then apply again. `ExpiredToken`: paste the Onyxia S3 script again, open a new terminal and rerun
 `src/00_k8s_setup.sh`. `failed quota`: stop the other services of the namespace. Local test without S3:
 `spark-submit src/02_silver_spark.py --input <dir> --output out/silver`, then
-`python src/04_verify.py --bronze <dir> --gold out/gold` and `python src/06_charts.py --gold out/gold`.
+`python src/03_gold.py --silver out/silver --gold out/gold`, `python src/04_verify.py --bronze <dir> --gold out/gold` and `python src/06_charts.py --gold out/gold`.
