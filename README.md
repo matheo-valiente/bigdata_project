@@ -32,7 +32,7 @@ kubectl logs job/ingest-bronze           # 1. bronze, ends with "35 files, 38056
 sh src/02_silver.sh                      # 2. Spark: "bronze=12708 silver=12606 rejected=102 duplicates=0"
 kubectl apply -f k8s/job-gold.yaml && kubectl wait --for=condition=complete job/gold-duckdb --timeout=600s
 kubectl logs job/gold-duckdb             # 3. DuckDB: gold tables + the answer table
-sh src/04_verify.sh                      # 4. independent check in plain Python: "6/6 checks passed"
+sh src/04_verify.sh                      # 4. independent check in plain Python: "7/7 checks passed"
 sh src/05_benchmark.sh                   # 5. optional: measures used in the report
 ```
 
