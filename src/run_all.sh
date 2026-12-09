@@ -24,11 +24,11 @@ kubectl wait --for=condition=complete job/gold-duckdb --timeout=600s
 kubectl logs job/gold-duckdb
 
 echo "== 4. independent verification"
+sh src/04_verify.sh
 
 echo "== 6. figures of the report (report/*.png)"
 python3 -c "import matplotlib" 2>/dev/null || pip install -q matplotlib
 python3 src/06_charts.py
-sh src/04_verify.sh
 
 echo "== done: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 aws s3 ls "s3://${BUCKET:-$KUBERNETES_NAMESPACE}/bigdata_project/" --recursive --summarize | tail -3
