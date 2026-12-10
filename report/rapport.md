@@ -96,3 +96,77 @@ league only reads that league's folders.
   Git than a SQL file. **Iceberg + Polaris**: table format and catalog useful for concurrent writers and
   schema evolution; we have one writer and one batch, so plain Parquet is enough. All three were rejected
   as too heavy for this volume; they become relevant at a larger scale (section 5).
+
+## 3. Data quality issues and processing
+
+All rules are applied in `src/02_silver_spark.py`; the counts are written to `silver/_quality/` and every
+removed row is kept with its reason in `silver/rejected/` (evidence 03).
+
+| Rule | Real example | Rows | Processing |
+|---|---|---|---|
+| R1 club written in two ways | `"Juventus"` / `"Juventus FC"`, `"Bayern München"` / `"FC Bayern München"` | 3,880 | renamed to one canonical name (`src/ref/team_aliases.csv`, 41 clubs) |
+| R2 cancelled match, no score | `RC Strasbourg – Paris SG`, 2020-03-07, `"score": {}`, `"status": "cancelled"` | 101 | rejected (Ligue 1 2019-20 stopped) |
+| R3 match awarded, not played | `Hellas Verona – AS Roma`, 2020-09-19, `ft [3, 0]`, `"status": "awarded"` | 1 | rejected: 3-0 on paper, the real game ended 0-0 |
+| R10 half-time score missing | 43 matches in LaLiga 2021-22 alone, all 0-0 at full time | 843 | half time set to 0-0 + flag `ht_imputed` |
+| R9 same fixture twice | none found | 0 | window function on (league, season, home, away) |
+
+Without R1, a club would appear as two teams and the schedule check C5 would fail; without R2/R3, 102 fake
+results would enter the "closed doors" period. After cleaning: 12,708 → **12,606 matches**. Check C5 confirms
+that 34/35 league-seasons are a complete double round robin; the only exception is Ligue 1 2019-20 (279/380).
+
+
+## 4. Results and limitations
+
+| Period | Matches | Home win | Away win | Points gap home − away |
+|---|---|---|---|---|
+| Before (to 7 Mar 2020) | 5,014 | **45.0 %** | 30.0 % | 0.45 |
+| Closed doors | 2,188 | **40.0 %** | 34.8 % | 0.16 |
+| After (2021-22 to 2023-24) | 5,404 | **43.9 %** | 30.6 % | 0.40 |
+
+**Answer: closed doors did not remove home advantage, but cut it sharply.** The home win rate lost 5 points
+(z = −3.93, p < 0.001) and the points gap fell by about two thirds, then came back almost fully with the
+fans. By league, the drop is significant in the **Premier League** (46.2 % → 38.4 %, z = −2.71; the points
+gap even turns negative, −0.04: away teams did better) and **Ligue 1** (45.3 % → 37.6 %, z = −2.59). It is not
+significant in LaLiga (−5.0 pts, z = −1.82) and Bundesliga (−4.5 pts, z = −1.48), and almost zero in Serie A
+(−0.7 pt).
+
+<p><img src="fig_a_home_win_rate_by_season.png" width="49%"> <img src="fig_b_home_win_rate_by_period.png" width="49%"></p>
+
+**Verification** (`src/04_verify.py`, evidence 05): plain Python reads the raw JSON again, without Spark,
+DuckDB nor silver, and recomputes the 18 league × period rows: all counts equal, largest gap on rates
+0.00005 (rounding). External check: our 2020-21 Premier League totals (144 home wins, 83 draws, 153 away
+wins) equal the published season statistics. **7/7 checks passed.**
+
+**Limitations.** (1) The periods are defined by dates: a few games had a small crowd during "closed doors"
+(Ligue 1 and Bundesliga in autumn 2020, Premier League in December 2020), which can only make the measured
+effect smaller. (2) There is no attendance column, so we cannot measure the effect of the crowd size.
+(3) The crowd is not the only change in 2020-21: compressed calendar, five substitutes, VAR. (4) Per league,
+~400 closed-doors games give a wide confidence interval: "not significant" does not mean "no effect".
+
+
+## 5. What if the dataset were 100 times larger?
+
+×100 means ~380 MB of JSON and 1.26 M matches (e.g. all leagues and seasons). Measure M5: the gold query on
+1.26 M rows takes 10.6 ms vs 1.7 ms on 12.6 k rows in DuckDB, so **gold would not change**: aggregates stay
+small and one DuckDB pod (1 CPU, 1 Gi) is enough. What would change:
+- **Ingestion**: thousands of files, so parallel downloads (`s5cmd`, several Jobs) instead of a shell loop.
+- **Silver**: the step that matters. Spark keeps the same code but runs with several executors on Kubernetes
+  (`--master k8s://`), more shuffle partitions (8 → ~200) and the same `league/season` partitioning, which
+  lets each run rewrite only the new seasons (incremental) instead of everything.
+- **Storage**: Parquet stays ~7× smaller than JSON (M1), so ~55 MB instead of 380 MB. With several writers or
+  daily updates, an **Iceberg** table (Polaris catalog) would give atomic commits and schema evolution.
+- **Querying**: a team exploring the data interactively would justify **Trino** on top of Iceberg.
+At ×100 the tools we rejected in section 2 become the right ones; at 3.8 MB they only add cost.
+
+
+## 6. Evidence (`evidence/`, namespace `user-m-valiente-ece`, date and time visible)
+
+| File | Shows |
+|---|---|
+| `01_ingestion_job_trace.png` | logs of the Kubernetes Job `ingest-bronze`: 35 files, 3,805,656 bytes |
+| `02_s3_raw_bronze.png` | S3 bucket, raw data under `bigdata_project/bronze/` |
+| `03_spark_silver.png` | `spark-submit` trace: bronze 12,708, silver 12,606, quality table |
+| `04_gold_job.png` | `kubectl get job` + logs of `gold-duckdb`: gold tables and answer table |
+| `05_verification.png` | independent verification, 7/7 checks passed |
+| `06_s3_bucket.png` | S3 bucket with bronze, silver and gold (`aws s3 ls --recursive --summarize`) |
+| `07_benchmark.png` | benchmark run (M1 to M5) and `benchmark.csv` written to S3 |
