@@ -25,7 +25,7 @@ processed `silver/matches/league=<l>/season=<s>/*.parquet`, `silver/rejected/`, 
 
 ```bash
 git clone https://github.com/matheo-valiente/bigdata_project.git && cd bigdata_project
-sh src/run_all.sh        # steps 0 to 4 in a row, or one by one:
+sh src/run_all.sh        # steps 0 to 4 and 6 in a row, or one by one:
 sh src/00_k8s_setup.sh   # 0. configmaps (scripts) + secret with the current S3 keys
 kubectl apply -f k8s/job-ingest.yaml && kubectl wait --for=condition=complete job/ingest-bronze --timeout=300s
 kubectl logs job/ingest-bronze           # 1. bronze, ends with "35 files, 3805656 bytes"
