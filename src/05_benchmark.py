@@ -86,6 +86,11 @@ def main():
     p.add_argument("--out", default="benchmark.csv")
     a = p.parse_args()
     con = duckdb.connect()
+    # The pod is limited to 2 CPU / 2.5 GiB, but DuckDB sees all the cores and RAM of the
+    # node. Without a limit, DuckDB + the Spark JVM of M3 go over 2.5 GiB and the pod
+    # kills Spark (SIGKILL). We give DuckDB the share of the pod it really has.
+    con.execute("SET threads = 2")
+    con.execute("SET memory_limit = '512MB'")
     print(f"duckdb {duckdb.__version__}, python {sys.version.split()[0]}, cpus {os.cpu_count()}")
 
     # M1 storage
@@ -105,7 +110,7 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             def run():
                 subprocess.run(
-                    ["spark-submit", "--master", "local[*]", os.path.join(HERE, "02_silver_spark.py"),
+                    ["spark-submit", "--master", "local[*]", "--driver-memory", "1g", os.path.join(HERE, "02_silver_spark.py"),
                      "--input", a.bronze, "--output", tmp, "--aliases", a.aliases],
                     check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             t = median_time(run, max(1, a.runs // 2))
