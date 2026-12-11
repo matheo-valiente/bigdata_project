@@ -4,7 +4,7 @@
 
 **Prerequisites:** an Onyxia `vscode-pyspark` service (image `inseefrlab/onyxia-vscode-pyspark:py3.13.15-spark4.1.1`,
 limits `cpu: 2000m`, `memory: 2500Mi`; it provides `spark-submit`, `kubectl`, `aws`, `python3`) in namespace
-`user-<username>`, the S3 profile `default` set from Onyxia (Mon compte > Connexion au stockage), rights to create Jobs,
+`user-<username>`, the S3 profile `default` set from Onyxia (Stockage de données > ⚙ > script « AWS CLI / shared profile »), rights to create Jobs,
 ConfigMaps and Secrets. Internet access to GitHub, PyPI and the DuckDB extension repository.
 
 **Dataset:** openfootball/football.json, 5 big European leagues (en.1, de.1, es.1, it.1, fr.1), seasons 2017-18 to
@@ -38,7 +38,6 @@ python3 src/06_charts.py                 # 6. figures of the report in report/ (
 ```
 
 **Restart:** every step overwrites the same S3 keys, so it can be rerun alone. Jobs: `kubectl delete job ingest-bronze`
-(or `gold-duckdb`) then apply again. `ExpiredToken`: paste the Onyxia S3 script again, open a new terminal and rerun
-`src/00_k8s_setup.sh`. `failed quota`: stop the other services of the namespace. Local test without S3:
+(or `gold-duckdb`) then apply again. `ExpiredToken` / `InvalidAccessKeyId`: Stockage de données > ⚙ > Renouveler les jetons, paste the AWS CLI script in the terminal, then `unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; eval "$(aws configure export-credentials --profile default --format env)"` and rerun `src/00_k8s_setup.sh`. `failed quota`: stop the other services of the namespace. Local test without S3:
 `spark-submit src/02_silver_spark.py --input <dir> --output out/silver`, then
 `python src/03_gold.py --silver out/silver --gold out/gold`, `python src/04_verify.py --bronze <dir> --gold out/gold` and `python src/06_charts.py --gold out/gold`.
