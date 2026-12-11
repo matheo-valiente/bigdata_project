@@ -79,16 +79,16 @@ single small pod.
 **Parquet partitioned by league and season** instead of JSON: columnar, compressed and typed. A query on one
 league only reads that league's folders.
 
-### Alternatives and our measurements (`src/05_benchmark.py`, median of several runs)
+### Alternatives and our measurements (`src/05_benchmark.py` on Onyxia, 11 Dec 2026, median of several runs, evidence 07)
 
 | Measure | Option A | Option B | Result |
 |---|---|---|---|
 | M1 storage size | raw JSON: 3.81 MB | silver Parquet: 0.56 MB | Parquet **6.8× smaller** |
-| M2/M3 build silver | DuckDB SQL: 0.02 s | Spark `spark-submit`: 20.6 s | DuckDB ~1000× faster on 3.8 MB |
-| M4 gold query | from raw JSON: 14.4 ms | from Parquet: 4.5 ms | Parquet **3× faster** |
-| M5 gold query, scale | ×1 (12.6 k rows): 1.7 ms | ×100 (1.26 M rows): 10.6 ms | see section 5 |
+| M2/M3 build silver | DuckDB SQL: 0.05 s | Spark `spark-submit`: 56.2 s | DuckDB ~1,000× faster on 3.8 MB |
+| M4 gold query | from raw JSON: 35.4 ms | from Parquet: 13.6 ms | Parquet **2.6× faster** |
+| M5 gold query, scale | ×1 (12.6 k rows): 2.3 ms | ×100 (1.26 M rows): 33.1 ms | see section 5 |
 
-- **DuckDB instead of Spark for silver** would be much faster here (M2/M3): most of Spark's 20 s is the JVM
+- **DuckDB instead of Spark for silver** would be much faster here (M2/M3): most of Spark's 56 s is the JVM
   start and the job planning, not the work. We kept Spark because it is the only option of the two that
   scales out on several machines (section 5); on 3.8 MB, DuckDB is the better tool, and we use it for gold.
 - **Trino** (distributed SQL): needs a coordinator and workers running all the time; for 12,606 rows the
@@ -147,7 +147,7 @@ effect smaller. (2) There is no attendance column, so we cannot measure the effe
 ## 5. What if the dataset were 100 times larger?
 
 ×100 means ~380 MB of JSON and 1.26 M matches (e.g. all leagues and seasons). Measure M5: the gold query on
-1.26 M rows takes 10.6 ms vs 1.7 ms on 12.6 k rows in DuckDB, so **gold would not change**: aggregates stay
+1.26 M rows takes 33.1 ms vs 2.3 ms on 12.6 k rows in DuckDB, so **gold would not change**: aggregates stay
 small and one DuckDB pod (1 CPU, 1 Gi) is enough. What would change:
 - **Ingestion**: thousands of files, so parallel downloads (`s5cmd`, several Jobs) instead of a shell loop.
 - **Silver**: the step that matters. Spark keeps the same code but runs with several executors on Kubernetes
